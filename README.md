@@ -93,6 +93,80 @@ BMIA/
 - SimpleITK post-processing (connected components + morphology) and re-evaluation
 - Statistical significance testing; exports figures and CSV for the report
 
+## Results
+
+Best model: **DiceLoss, lr=1e-3** (selected from the parameter sweep and
+fine-tuned). Evaluated on 28 held-out test nodules.
+
+### Parameter sweep (30-epoch coarse search)
+
+| Loss          | LR    | Best val Dice |
+|---------------|-------|---------------|
+| **DiceLoss**  | 1e-3  | **0.7305**    |
+| DiceFocalLoss | 1e-3  | 0.7172        |
+| DiceCELoss    | 1e-3  | 0.7006        |
+| DiceFocalLoss | 1e-4  | 0.6962        |
+| DiceCELoss    | 1e-4  | 0.6955        |
+| DiceLoss      | 1e-4  | 0.6822        |
+
+Fine-tuning the best config reached **val Dice 0.7266**.
+
+![Parameter sweep](results/figures/fig_sweep_results.png)
+
+### Prediction vs reference mask (Task 1: GT-definition effect)
+
+The same predictions, scored against differently-defined ground truth. Dice
+shifts by ~0.13 depending on which reference you pick — the model is punished
+most when scored against the tight (×0.8) masks.
+
+| Reference        | Dice (mean ± std) |
+|------------------|-------------------|
+| Tight (×0.8)     | 0.677 ± 0.160     |
+| **Standard (×1.0)** | **0.803 ± 0.102** |
+| Loose (×1.2)     | 0.691 ± 0.138     |
+| STAPLE consensus | 0.803 ± 0.102     |
+
+![Dice vs reference masks](results/figures/fig_dice_vs_references.png)
+
+### Inter-reference agreement (upper bound)
+
+How much the references agree with *each other* sets a ceiling on achievable
+Dice — the tight/loose pair only agrees at 0.448, so no model can score above
+that against both simultaneously.
+
+| Pair                  | Dice (mean ± std) |
+|-----------------------|-------------------|
+| Tight vs Standard     | 0.685 ± 0.082     |
+| Tight vs Loose        | 0.448 ± 0.041     |
+| Standard vs Loose     | 0.714 ± 0.055     |
+
+### Size-stratified analysis
+
+Small nodules are hardest but still segment reasonably. Dice is stable across
+size bands, with a slight peak in the medium range.
+
+| Size band         | Dice (vs standard) |
+|-------------------|--------------------|
+| Small (<6 mm)     | 0.778              |
+| Medium (6–10 mm)  | 0.822              |
+| Large (≥10 mm)    | 0.813              |
+
+![Dice by nodule size](results/figures/fig_dice_by_size.png)
+![Dice vs diameter](results/figures/fig_dice_vs_diameter.png)
+
+### Post-processing (SimpleITK)
+
+Connected-component filtering and morphological closing had essentially no
+effect (Dice 0.8025 → 0.8026) — predictions were already clean enough that
+post-processing was not needed.
+
+### Qualitative examples
+
+Best, median, and worst test cases. Columns: CT · Ground Truth · Prediction ·
+Overlap.
+
+![Qualitative results](results/figures/fig_qualitative_results.png)
+
 ## Running the notebooks
 
 Open each in Google Colab (GPU runtime recommended for `2_training.ipynb`) and
